@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1512">
+<title>Garden Planner</title>
+<style>
+  :root{
+    --bg:#0f1512; --panel:#182019; --panel-2:#1f2a22; --line:#2c3a30;
+    --txt:#e6efe8; --muted:#8ba393; --accent:#6fcf97; --accent-d:#3f8f63;
+    --soil:#241c15; --soil-line:#3a2d20; --danger:#e07a5f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px;line-height:1.4;padding-bottom:40px;
+  }
+  header{
+    position:sticky;top:0;z-index:20;background:rgba(15,21,18,.92);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    padding:12px 16px;display:flex;align-items:center;gap:10px;
+  }
+  header h1{font-size:18px;margin:0;font-weight:600;flex:1}
+  header .leaf{font-size:20px}
+  .wrap{max-width:720px;margin:0 auto;padding:16px}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:4px}
+  .tabs button{flex:1;background:none;border:none;color:var(--muted);
+    padding:9px 6px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer}
+  .tabs button.active{background:var(--accent-d);color:#fff}
+  .section{display:none}
+  .section.active{display:block}
+
+  /* Garden grid */
+  .gridhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .gridhead label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:6px}
+  .gridhead input{width:52px;background:var(--panel);color:var(--txt);
+    border:1px solid var(--line);border-radius:8px;padding:5px;text-align:center;font-size:14px}
+  #garden{
+    display:grid;gap:5px;background:var(--soil);padding:8px;border-radius:14px;
+    border:1px solid var(--soil-line);touch-action:manipulation;
+  }
+  .cell{
+    aspect-ratio:1;background:var(--soil-line);border-radius:8px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:min(6vw,26px);position:relative;cursor:pointer;overflow:hidden;
+    border:2px solid transparent;transition:border-color .12s,background .12s;
+  }
+  .cell .nm{font-size:9px;color:var(--muted);line-height:1;margin-top:2px;
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+  .cell.filled{background:#2a3a2c}
+  .cell.hover{border-color:var(--accent);background:#32482f}
+  .cell.target{border-color:var(--accent-d)}
+  .hint{color:var(--muted);font-size:12.5px;margin:12px 2px 0;text-align:center}
+
+  /* Crop list */
+  .croplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .crop{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;cursor:grab;user-select:none;transition:transform .1s,border-color .12s;
+  }
+  .crop:active{cursor:grabbing}
+  .crop.selected{border-color:var(--accent);background:var(--panel-2)}
+  .crop .top{display:flex;align-items:center;gap:8px}
+  .crop .emoji{font-size:22px}
+  .crop .cname{font-weight:600;font-size:14px}
+  .crop .months{font-size:11px;color:var(--muted);margin-top:7px;display:flex;flex-direction:column;gap:2px}
+  .crop .months b{color:var(--accent);font-weight:600}
+  .crop .months .h b{color:var(--danger)}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .btn{background:var(--panel);color:var(--txt);border:1px solid var(--line);
+    padding:8px 13px;border-radius:9px;font-size:13.5px;font-weight:600;cursor:pointer}
+  .btn.accent{background:var(--accent-d);border-color:var(--accent-d);color:#fff}
+  .btn.danger{color:var(--danger);border-color:#53342c}
+  .btn.sel{outline:2px solid var(--accent)}
+
+  .selbar{background:var(--panel-2);border:1px solid var(--accent-d);border-radius:10px;
+    padding:9px 12px;margin-bottom:12px;display:none;align-items:center;gap:10px;font-size:13.5px}
+  .selbar.show{display:flex}
+  .selbar .x{margin-left:auto;cursor:pointer;color:var(--muted);font-weight:700}
+
+  /* Watering log */
+  .waterform{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .waterform input,.waterform select{background:var(--panel);color:var(--txt);
+    border:1px solid var(--line);border-radius:9px;padding:9px;font-size:14px}
+  .waterform input[type=date]{flex:1;min-width:130px}
+  .waterform input[type=text]{flex:2;min-width:150px}
+  .logitem{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .logitem .wdate{color:var(--accent);font-weight:600;font-size:13px;white-space:nowrap}
+  .logitem .wnote{flex:1;color:var(--txt);font-size:13.5px}
+  .logitem .del{color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px}
+  .empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:14px}
+
+  .calbadge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;
+    background:var(--accent-d);color:#fff;margin-left:4px}
+
+  /* This month panel */
+  .monthpanel{background:linear-gradient(145deg,#1d2a20,#182019);
+    border:1px solid var(--accent-d);border-radius:14px;padding:14px;margin-bottom:14px}
+  .monthpanel h2{margin:0 0 4px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:7px}
+  .monthpanel .sub{color:var(--muted);font-size:12.5px;margin:0 0 11px}
+  .mprow{margin-bottom:9px}
+  .mprow:last-child{margin-bottom:0}
+  .mprow .lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:20px;
+    padding:5px 11px;font-size:13px;display:inline-flex;align-items:center;gap:5px;
+    cursor:pointer;user-select:none}
+  .chip.sow{border-color:var(--accent-d)}
+  .chip.harv{border-color:#53342c}
+  .chip .ce{font-size:15px}
+  .chip .none{color:var(--muted);cursor:default}
+
+  /* Add crop */
+  .addcrop{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
+  .addcrop summary{padding:12px 14px;cursor:pointer;font-weight:600;font-size:14px;color:var(--accent);list-style:none}
+  .addcrop summary::-webkit-details-marker{display:none}
+  .addcrop[open] summary{border-bottom:1px solid var(--line)}
+  .addgrid{padding:14px;display:flex;flex-direction:column;gap:11px}
+  .addgrid input[type=text]{background:var(--panel-2);color:var(--txt);border:1px solid var(--line);
+    border-radius:9px;padding:10px;font-size:14px}
+  #ncEmoji{max-width:90px;text-align:center;font-size:18px}
+  .addgrid label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+  .addgrid label span{color:var(--muted);font-size:12px}
+  .addgrid select{background:var(--panel-2);color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:8px;font-size:14px}
+  .crop .del{position:absolute;top:6px;right:8px;color:var(--muted);font-size:14px;cursor:pointer;line-height:1}
+  .crop{position:relative}
+</style>
+</head>
+<body>
+<header>
+  <span class="leaf">🌱</span>
+  <h1>Garden Planner</h1>
+  <button class="btn" id="todayBtn" title="This month's jobs"></button>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <button data-tab="bed" class="active">Bed</button>
+    <button data-tab="crops">Crops</button>
+    <button data-tab="water">Watering</button>
+  </div>
+
+  <!-- BED -->
+  <section class="section active" id="tab-bed">
+    <div class="gridhead">
+      <label>Cols <input type="number" id="cols" min="1" max="12" value="5"></label>
+      <label>Rows <input type="number" id="rows" min="1" max="12" value="4"></label>
+      <button class="btn danger" id="clearBed">Clear bed</button>
+    </div>
+    <div class="selbar" id="selbar">
+      <span id="selText"></span>
+      <span class="x" id="selClear">✕</span>
+    </div>
+    <div id="garden"></div>
+    <p class="hint">Drag a crop from the <b>Crops</b> tab onto a square — or tap a crop there to select it, then tap squares here to plant. Tap a planted square to clear it.</p>
+  </section>
+
+  <!-- CROPS -->
+  <section class="section" id="tab-crops">
+    <div class="monthpanel" id="monthPanel"></div>
+
+    <details class="addcrop" id="addcrop">
+      <summary>＋ Add your own crop</summary>
+      <div class="addgrid">
+        <input type="text" id="ncName" placeholder="Name (e.g. Kale)" maxlength="24">
+        <input type="text" id="ncEmoji" placeholder="🌱" maxlength="4">
+        <label>Sow
+          <select id="ncSowA"></select><span>to</span><select id="ncSowB"></select>
+        </label>
+        <label>Harvest
+          <select id="ncHarA"></select><span>to</span><select id="ncHarB"></select>
+        </label>
+        <button class="btn accent" id="ncAdd">Add crop</button>
+      </div>
+    </details>
+
+    <p class="hint" style="margin:0 2px 12px;text-align:left">Drag a crop onto the bed, or tap to select then tap squares in the <b>Bed</b> tab.</p>
+    <div class="croplist" id="croplist"></div>
+  </section>
+
+  <!-- WATERING -->
+  <section class="section" id="tab-water">
+    <div class="waterform">
+      <input type="date" id="wDate">
+      <input type="text" id="wNote" placeholder="What did you water? (optional)">
+      <button class="btn accent" id="wAdd">Log</button>
+    </div>
+    <div id="waterlog"></div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const nowMonth=new Date().getMonth(); // 0-11
+
+// month ranges stored as 1-12 inclusive ranges
+const CROPS=[
+  {id:"tomato",name:"Tomato",emoji:"🍅",sow:[3,5],harvest:[7,9]},
+  {id:"carrot",name:"Carrot",emoji:"🥕",sow:[3,7],harvest:[6,10]},
+  {id:"lettuce",name:"Lettuce",emoji:"🥬",sow:[3,8],harvest:[5,10]},
+  {id:"pepper",name:"Pepper",emoji:"🫑",sow:[2,4],harvest:[7,10]},
+  {id:"cucumber",name:"Cucumber",emoji:"🥒",sow:[4,6],harvest:[7,9]},
+  {id:"pumpkin",name:"Pumpkin",emoji:"🎃",sow:[5,6],harvest:[9,10]},
+  {id:"potato",name:"Potato",emoji:"🥔",sow:[3,5],harvest:[7,10]},
+  {id:"onion",name:"Onion",emoji:"🧅",sow:[3,4],harvest:[8,9]},
+  {id:"garlic",name:"Garlic",emoji:"🧄",sow:[10,11],harvest:[6,7]},
+  {id:"bean",name:"Beans",emoji:"🫘",sow:[4,6],harvest:[7,9]},
+  {id:"corn",name:"Corn",emoji:"🌽",sow:[4,5],harvest:[8,9]},
+  {id:"strawberry",name:"Strawberry",emoji:"🍓",sow:[3,4],harvest:[6,8]},
+  {id:"eggplant",name:"Eggplant",emoji:"🍆",sow:[2,4],harvest:[7,10]},
+  {id:"broccoli",name:"Broccoli",emoji:"🥦",sow:[4,7],harvest:[8,11]},
+  {id:"pea",name:"Peas",emoji:"🌱",sow:[2,5],harvest:[5,8]},
+  {id:"herb",name:"Herbs",emoji:"🌿",sow:[3,8],harvest:[5,10]},
+];
+let cropById={};
+function allCrops(){ return CROPS.concat(state.custom||[]); }
+function rebuildIndex(){ cropById=Object.fromEntries(allCrops().map(c=>[c.id,c])); }
+
+function monthLabel(r){ // r=[start,end] 1-based
+  if(r[0]===r[1]) return MONTHS[r[0]-1];
+  return MONTHS[r[0]-1]+"–"+MONTHS[r[1]-1];
+}
+function inRange(r){ // is current month (1-based) within range, wrap-aware
+  const m=nowMonth+1, a=r[0], b=r[1];
+  return a<=b ? (m>=a&&m<=b) : (m>=a||m<=b);
+}
+
+// ---------- State / storage ----------
+const KEY="gardenPlanner.v1";
+const state=load();
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&s.cols){ if(!s.custom)s.custom=[]; return s; }
+  }catch(e){}
+  return {cols:5,rows:4,cells:{},water:[],custom:[]};
+}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+
+let selectedCrop=null; // crop id selected for tap-to-plant
+
+// ---------- Tabs ----------
+document.querySelectorAll(".tabs button").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+    document.getElementById("tab-"+b.dataset.tab).classList.add("active");
+  };
+});
+
+// ---------- Build garden grid ----------
+const garden=document.getElementById("garden");
+const colsInput=document.getElementById("cols");
+const rowsInput=document.getElementById("rows");
+colsInput.value=state.cols; rowsInput.value=state.rows;
+
+function key(r,c){return r+"_"+c;}
+
+function buildGrid(){
+  garden.style.gridTemplateColumns=`repeat(${state.cols},1fr)`;
+  garden.innerHTML="";
+  for(let r=0;r<state.rows;r++){
+    for(let c=0;c<state.cols;c++){
+      const cell=document.createElement("div");
+      cell.className="cell";
+      cell.dataset.r=r; cell.dataset.c=c;
+      renderCell(cell);
+      // drag & drop
+      cell.addEventListener("dragover",e=>{e.preventDefault();cell.classList.add("hover");});
+      cell.addEventListener("dragleave",()=>cell.classList.remove("hover"));
+      cell.addEventListener("drop",e=>{
+        e.preventDefault();cell.classList.remove("hover");
+        const id=e.dataTransfer.getData("text/plain");
+        if(cropById[id]) plant(r,c,id);
+      });
+      // tap
+      cell.addEventListener("click",()=>{
+        const k=key(r,c);
+        if(selectedCrop){ plant(r,c,selectedCrop); }
+        else if(state.cells[k]){ clearCell(r,c); }
+      });
+      garden.appendChild(cell);
+    }
+  }
+  refreshTargets();
+}
+function renderCell(cell){
+  const k=key(cell.dataset.r,cell.dataset.c);
+  const id=state.cells[k];
+  if(id&&cropById[id]){
+    const cr=cropById[id];
+    cell.classList.add("filled");
+    cell.innerHTML=`${cr.emoji}<span class="nm">${cr.name}</span>`;
+    cell.title=cr.name;
+  }else{
+    cell.classList.remove("filled");
+    cell.innerHTML="";
+    cell.title="";
+  }
+}
+function cellEl(r,c){return garden.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);}
+function plant(r,c,id){ state.cells[key(r,c)]=id; renderCell(cellEl(r,c)); save(); }
+function clearCell(r,c){ delete state.cells[key(r,c)]; renderCell(cellEl(r,c)); save(); }
+
+function refreshTargets(){
+  garden.querySelectorAll(".cell").forEach(el=>{
+    el.classList.toggle("target", !!selectedCrop);
+  });
+}
+
+colsInput.onchange=()=>{state.cols=clamp(colsInput.value,1,12);colsInput.value=state.cols;pruneCells();buildGrid();save();};
+rowsInput.onchange=()=>{state.rows=clamp(rowsInput.value,1,12);rowsInput.value=state.rows;pruneCells();buildGrid();save();};
+function clamp(v,a,b){v=parseInt(v,10)||a;return Math.max(a,Math.min(b,v));}
+function pruneCells(){
+  for(const k in state.cells){
+    const [r,c]=k.split("_").map(Number);
+    if(r>=state.rows||c>=state.cols) delete state.cells[k];
+  }
+}
+document.getElementById("clearBed").onclick=()=>{
+  if(confirm("Clear all planted squares?")){ state.cells={}; buildGrid(); save(); }
+};
+
+// ---------- Crop list ----------
+const croplist=document.getElementById("croplist");
+function buildCrops(){
+  croplist.innerHTML="";
+  allCrops().forEach(cr=>{
+    const el=document.createElement("div");
+    el.className="crop";el.draggable=true;el.dataset.id=cr.id;
+    const sowNow=inRange(cr.sow), harvNow=inRange(cr.harvest);
+    el.innerHTML=
+      (cr.custom?`<span class="del" title="Remove crop">✕</span>`:``)+
+      `<div class="top"><span class="emoji">${cr.emoji}</span><span class="cname">${escapeHtml(cr.name)}</span></div>`+
+      `<div class="months">`+
+        `<span class="s">Sow: <b>${monthLabel(cr.sow)}</b>${sowNow?'<span class="calbadge">now</span>':''}</span>`+
+        `<span class="h">Harvest: <b>${monthLabel(cr.harvest)}</b>${harvNow?'<span class="calbadge">now</span>':''}</span>`+
+      `</div>`;
+    el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",cr.id);e.dataTransfer.effectAllowed="copy";});
+    el.addEventListener("click",()=>selectCrop(cr.id));
+    const del=el.querySelector(".del");
+    if(del) del.addEventListener("click",e=>{e.stopPropagation();removeCrop(cr.id);});
+    croplist.appendChild(el);
+  });
+  markSelected();
+}
+function removeCrop(id){
+  const cr=cropById[id];
+  if(!cr||!confirm(`Remove "${cr.name}"? Any planted squares with it will be cleared.`)) return;
+  state.custom=state.custom.filter(c=>c.id!==id);
+  for(const k in state.cells){ if(state.cells[k]===id) delete state.cells[k]; }
+  if(selectedCrop===id){selectedCrop=null;updateSelBar();refreshTargets();}
+  rebuildIndex(); buildGrid(); buildCrops(); buildMonthPanel(); save();
+}
+function selectCrop(id){
+  selectedCrop = selectedCrop===id ? null : id;
+  markSelected();
+  updateSelBar();
+  refreshTargets();
+  if(selectedCrop){ // jump to bed so user can plant
+    document.querySelector('.tabs button[data-tab="bed"]').click();
+  }
+}
+function markSelected(){
+  croplist.querySelectorAll(".crop").forEach(el=>
+    el.classList.toggle("selected", el.dataset.id===selectedCrop));
+}
+const selbar=document.getElementById("selbar");
+function updateSelBar(){
+  if(selectedCrop){
+    const cr=cropById[selectedCrop];
+    document.getElementById("selText").innerHTML=`Tap squares to plant ${cr.emoji} <b>${cr.name}</b>`;
+    selbar.classList.add("show");
+  }else selbar.classList.remove("show");
+}
+document.getElementById("selClear").onclick=()=>{selectedCrop=null;markSelected();updateSelBar();refreshTargets();};
+
+// ---------- This month panel ----------
+const monthPanel=document.getElementById("monthPanel");
+function chip(cr,cls){
+  return `<span class="chip ${cls}" data-id="${cr.id}"><span class="ce">${cr.emoji}</span>${escapeHtml(cr.name)}</span>`;
+}
+function buildMonthPanel(){
+  const sow=allCrops().filter(c=>inRange(c.sow));
+  const harv=allCrops().filter(c=>inRange(c.harvest));
+  monthPanel.innerHTML=
+    `<h2>📅 This month · ${MONTHS[nowMonth]}</h2>`+
+    `<p class="sub">Tap a crop to select it, then plant it in the Bed.</p>`+
+    `<div class="mprow"><div class="lab">🌱 Sow now</div><div class="chips">`+
+      (sow.length?sow.map(c=>chip(c,"sow")).join(""):`<span class="chip none">Nothing to sow this month</span>`)+
+    `</div></div>`+
+    `<div class="mprow"><div class="lab">🧺 Harvest now</div><div class="chips">`+
+      (harv.length?harv.map(c=>chip(c,"harv")).join(""):`<span class="chip none">Nothing to harvest this month</span>`)+
+    `</div></div>`;
+  monthPanel.querySelectorAll(".chip[data-id]").forEach(ch=>
+    ch.onclick=()=>selectCrop(ch.dataset.id));
+}
+
+// header button shows current month, jumps to Crops tab + panel
+const todayBtn=document.getElementById("todayBtn");
+todayBtn.textContent=MONTHS[nowMonth];
+todayBtn.onclick=()=>{
+  document.querySelector('.tabs button[data-tab="crops"]').click();
+  monthPanel.scrollIntoView({behavior:"smooth",block:"start"});
+};
+
+// ---------- Add custom crop ----------
+(function initAddCrop(){
+  const sels=["ncSowA","ncSowB","ncHarA","ncHarB"].map(id=>document.getElementById(id));
+  sels.forEach(sel=>{
+    MONTHS.forEach((m,i)=>{
+      const o=document.createElement("option");o.value=i+1;o.textContent=m;sel.appendChild(o);
+    });
+  });
+  // sensible defaults: sow Mar–May, harvest Jul–Sep
+  sels[0].value=3; sels[1].value=5; sels[2].value=7; sels[3].value=9;
+
+  document.getElementById("ncAdd").onclick=()=>{
+    const name=document.getElementById("ncName").value.trim();
+    if(!name){ alert("Give your crop a name."); return; }
+    const emoji=document.getElementById("ncEmoji").value.trim()||"🌱";
+    const cr={
+      id:"custom_"+Date.now().toString(36),
+      name, emoji, custom:true,
+      sow:[+sels[0].value,+sels[1].value],
+      harvest:[+sels[2].value,+sels[3].value]
+    };
+    state.custom.push(cr);
+    rebuildIndex(); buildCrops(); buildMonthPanel(); save();
+    document.getElementById("ncName").value="";
+    document.getElementById("ncEmoji").value="";
+    selectCrop(cr.id); // select so user can plant it immediately
+  };
+})();
+
+// ---------- Watering log ----------
+const waterlog=document.getElementById("waterlog");
+const wDate=document.getElementById("wDate");
+wDate.value=new Date().toISOString().slice(0,10);
+function buildWater(){
+  waterlog.innerHTML="";
+  if(!state.water.length){
+    waterlog.innerHTML='<div class="empty">No waterings logged yet.<br>Log one above to start tracking.</div>';
+    return;
+  }
+  state.water.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(w=>{
+    const el=document.createElement("div");
+    el.className="logitem";
+    const d=new Date(w.date+"T00:00:00");
+    const nice=isNaN(d)?w.date:`${MONTHS[d.getMonth()]} ${d.getDate()}`;
+    el.innerHTML=`<span class="wdate">${nice}</span><span class="wnote">${escapeHtml(w.note)||"Watered"}</span><span class="del">🗑</span>`;
+    el.querySelector(".del").onclick=()=>{
+      state.water=state.water.filter(x=>x.id!==w.id); save(); buildWater();
+    };
+    waterlog.appendChild(el);
+  });
+}
+function escapeHtml(s){return (s||"").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+document.getElementById("wAdd").onclick=()=>{
+  const date=wDate.value||new Date().toISOString().slice(0,10);
+  const note=document.getElementById("wNote").value.trim();
+  state.water.push({id:Date.now()+""+Math.random(),date,note});
+  document.getElementById("wNote").value="";
+  save(); buildWater();
+};
+
+// ---------- init ----------
+rebuildIndex();
+buildGrid();
+buildCrops();
+buildMonthPanel();
+buildWater();
+})();
+</script>
+</body>
+</html>
